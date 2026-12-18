@@ -1,60 +1,73 @@
-# GOAE · Centro de Datos — versión azul corregida
+# GOAE – Centro de Datos
 
-Aplicación web estática con Supabase como backend compartido. Conserva el emblema y los diez módulos de navegación del proyecto.
+## Qué contiene esta entrega
 
-## Antes de usarla
-Esta entrega contiene la integración de frontend y un único script SQL. **No se ha podido ejecutar contra tu proyecto Supabase ni validar con cuentas reales desde aquí.** Debe probarse con cuentas de ensayo antes de introducir información institucional.
+Se ha continuado sobre la versión local funcional recibida, conservando su estructura HTML/CSS/JavaScript, navegación y módulos existentes. Se ha incorporado el emblema oficial que acabas de adjuntar (con el fondo negro exterior convertido a transparencia), manteniendo el nombre de archivo que ya utiliza la interfaz: `emblema-goae.png`.
 
-## Configuración de Supabase
-1. Crea un proyecto en https://supabase.com/dashboard.
-2. En `SQL Editor` crea una consulta nueva.
-3. Copia y pega íntegramente `supabase/GOAE_SUPABASE_TODO_EN_UNO.sql` y ejecútalo una vez.
-4. En `Project Settings → API` copia la Project URL y la clave `publishable` (o la `anon` pública heredada).
-5. Pega esos dos valores en `config.js`. No uses nunca `service_role`, `sb_secret` ni la contraseña de la base de datos en el navegador.
-6. En Authentication configura la URL de tu despliegue Vercel como Site URL y Redirect URL. Para pruebas iniciales, confirma el correo si Supabase lo solicita.
+Se añade `supabase/schema.sql` con una base inicial PostgreSQL: perfiles y roles, solicitudes de acceso, proyectos, tareas, incidencias, calendario, documentos, equipo, actividad/auditoría, políticas RLS, bucket privado y tablas preparadas para Realtime.
+
+## Limitación importante: estado funcional
+
+**No sería honesto presentar este ZIP como la aplicación multiusuario completa solicitada.** El frontend original sigue usando `localStorage` para proyectos, tareas e incidencias. No se ha conectado todavía a Supabase Auth, PostgreSQL, Realtime ni Storage. La autenticación con aprobación de cuentas, la administración de solicitudes, la gestión documental y de personal, y el calendario mensual compartido aún necesitan implementación en la interfaz.
+
+El SQL es una base de backend que debe revisarse y probarse en un proyecto Supabase real antes de usar datos institucionales. No se han podido probar conexiones externas porque no se han proporcionado credenciales ni un proyecto Supabase. Tampoco se adjuntó el ZIP original de Fase I para comparar visualmente; se ha conservado la versión local recibida como referencia. El emblema recibido sí se ha incorporado.
+
+## Ejecutar la versión local existente
+
+1. Extrae el ZIP.
+2. Abre `index.html` con Chrome, Edge o Firefox.
+3. Los proyectos, tareas e incidencias se guardan en el navegador actual. No se comparten entre personas ni dispositivos.
+4. El informe disponible es imprimible; en el diálogo del navegador puedes elegir «Guardar como PDF». Esta versión local no genera informes a partir de Supabase.
+
+## Preparación inicial de Supabase
+
+1. Crea un proyecto Supabase.
+2. Abre **SQL Editor** y ejecuta `supabase/schema.sql` en un proyecto nuevo.
+3. Configura Auth → Email y los parámetros de confirmación de correo y protección antiabuso.
+4. Copia Project URL y la clave pública `anon`/publishable en `.env` a partir de `.env.example` cuando se implemente la conexión frontend.
+5. Antes de almacenar datos reales, valida RLS con cuentas de prueba de los tres roles.
+
+**Las variables de entorno todavía no son consumidas por el frontend de esta versión.** Añadirlas por sí solo no activa el modo multiusuario.
 
 ## Primer administrador
-1. Publica el sitio y abre su URL.
-2. En la pantalla inicial selecciona `Solicitar acceso` y crea tu propia cuenta.
-3. En Supabase abre `Authentication → Users`, copia el UUID de esa cuenta.
-4. En SQL Editor ejecuta esta consulta, sustituyendo el texto por tu UUID:
-   ```sql
-   update public.profiles
-   set role = 'admin', access_state = 'approved'
-   where id = 'PEGA-AQUI-EL-UUID';
-   update public.access_requests
-   set status = 'approved', reviewed_at = now()
-   where user_id = 'PEGA-AQUI-EL-UUID';
-   ```
-5. Cierra sesión y vuelve a entrar. A partir de ahí podrás aprobar o rechazar nuevas solicitudes desde `Personal logístico`.
 
-## Roles y permisos
-- `admin`: puede crear, modificar y eliminar proyectos, tareas, incidencias y eventos; subir, editar metadatos y eliminar documentos; revisar solicitudes y editar los datos/roles de los perfiles.
-- `logistics_member` y `project_lead`: lectura de los datos compartidos, según lo solicitado.
-- Las restricciones importantes se aplican mediante Row Level Security (RLS), no solo ocultando botones.
+El trigger SQL crea los nuevos perfiles como `pending` y rol `logistics_member`. Para el bootstrap inicial, después de crear y verificar una cuenta de confianza en Supabase Auth, ejecuta en SQL Editor como propietario del proyecto (sustituye el UUID):
 
-## Módulos
-Panel de mando, Proyectos, Tareas, Incidencias, Calendario, Informes, Archivo documental, Personal logístico, Registro de actividad y Configuración.
+```sql
+update public.profiles
+set role = 'admin', access_state = 'approved'
+where id = 'UUID-DE-LA-CUENTA-CONFIABLE';
 
-El archivo documental almacena los binarios en el bucket privado `goae-documents` (máximo configurado: 50 MB) y guarda sus metadatos en la tabla `documents`. Las descargas usan enlaces firmados temporales.
+update public.access_requests
+set status = 'approved', reviewed_at = now()
+where user_id = 'UUID-DE-LA-CUENTA-CONFIABLE';
+```
 
-## GitHub y Vercel
-Sube el contenido de esta carpeta a la raíz del repositorio. En Vercel usa Framework Preset `Other`, Root Directory `./`, Build Command vacío y Output Directory `.`. Después de cambiar `config.js`, haz commit y espera el nuevo despliegue.
+No expongas ni compartas la clave `service_role`. La función `public.goae_review_request(...)` queda disponible para el flujo de aprobación que se debe conectar a la futura pantalla administrativa.
 
-## Lista de pruebas obligatoria antes de producción
-Usa dos cuentas de prueba y un archivo no sensible:
-- cuenta pendiente no puede consultar registros;
-- administrador puede aprobar y rechazar solicitudes;
-- usuario aprobado no administrador puede consultar pero no escribir;
-- administrador puede crear/editar/eliminar cada tipo de registro;
-- metadatos de documentos se pueden editar y el archivo se descarga desde otra cuenta aprobada;
-- una modificación aparece en la segunda sesión mediante Realtime;
-- cerrar sesión y volver a entrar mantiene el acceso correcto;
-- comprueba que las URLs de descarga expiran y que usuarios no autorizados no acceden al bucket.
+## Despliegue estático de la versión local
 
-## Limitaciones conocidas
-- El informe se genera mediante la función de impresión del navegador (Guardar como PDF).
-- El calendario muestra eventos en una lista cronológica; no es una cuadrícula mensual.
-- La gestión de personal edita perfiles y roles de acceso; no es un sistema de recursos humanos ni una planificación de turnos.
-- El esquema SQL es de instalación inicial para un proyecto nuevo. No lo ejecutes sobre una base de datos con información existente sin copia de seguridad y revisión.
-- No se ha certificado aún el funcionamiento real de Supabase Realtime, Storage, RLS o el SQL en tu instancia: completa la lista de pruebas antes de cargar datos reales.
+1. Crea un repositorio privado en GitHub y sube el contenido de esta carpeta.
+2. Importa el repositorio en Vercel.
+3. Selecciona preset **Other**, sin comando de build y con directorio de salida `.`.
+4. Ten presente que el despliegue actual seguirá siendo local por navegador; no se convierte en multiusuario hasta conectar y probar la capa Supabase.
+
+## Comprobaciones realizadas en este paquete
+
+- Inspección del ZIP recibido (6 archivos).
+- Conservación de `index.html`, `styles.css`, `local.css` y `app.js`.
+- Sustitución del recurso de emblema por el adjunto más reciente.
+- Inclusión de esquema SQL, `.env.example`, `.gitignore` y `vercel.json`.
+- No se declara validada la conexión Supabase ni el comportamiento multiusuario.
+
+
+## Funciones añadidas en esta revisión
+- Informe general imprimible con todas las operaciones/proyectos, tareas, incidencias, descripciones, notas, resoluciones y actividad registrada.
+- Informe individual seleccionando una operación, con sus tareas, incidencias, notas y actividad relacionada.
+- Emblema oficial adjunto incorporado como recurso gráfico y marca de agua en informes; no se ha redibujado.
+- Archivo documental local con carga, descarga y eliminación de archivos (límite 1,5 MB por archivo en esta versión).
+- Directorio local de integrantes; añadir una persona no crea una cuenta de autenticación.
+- El emblema de la barra lateral vuelve al panel de mando.
+
+## Limitaciones que se mantienen y no se han ocultado
+Esta base verde utiliza `localStorage`: los registros no se sincronizan entre usuarios o dispositivos. El directorio de integrantes no invita cuentas y el archivo documental no es un repositorio compartido. Para esas funciones hace falta conectar el frontend a Supabase (Auth, PostgreSQL, Storage y políticas RLS). No se ha eliminado ningún módulo existente.

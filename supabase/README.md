@@ -1,5 +1,5 @@
 # Supabase
 
-Ejecuta el archivo `GOAE_SUPABASE_TODO_EN_UNO.sql` completo en una única consulta de SQL Editor para un proyecto Supabase nuevo. Consulta el README principal para configurar la URL/clave pública y crear el primer administrador.
+Ejecuta `schema.sql` en SQL Editor de un proyecto nuevo. Es un esquema inicial, no una integración terminada con el frontend. Valida las políticas con cuentas de prueba antes de usar información real.
 
-No publiques claves `service_role` o `sb_secret`. No ejecutes el script sobre una base de datos con datos existentes sin respaldo.
+El trigger de `auth.users` crea perfil y solicitud pendiente. El primer administrador debe aprobarse manualmente mediante el procedimiento descrito en el README principal. Nunca publiques la clave `service_role`.
