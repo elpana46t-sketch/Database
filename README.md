@@ -1,39 +1,54 @@
-# GOAE – Centro de Datos
+# GOAE · Centro de Datos
 
-Proyecto basado directamente en el ZIP verde original entregado por el usuario.
+Aplicación web institucional con interfaz verde original, almacenamiento compartido Supabase, acceso mediante cuentas y aprobación administrativa.
 
-## Se ha respetado
+## 1. Configuración inicial
 
-- Interfaz y paleta verde original: `styles.css` y `local.css` se conservan sin cambios.
-- Emblema oficial: `emblema-goae.png` se conserva byte por byte desde el ZIP original.
-- No se ha añadido pantalla de acceso, registro, autenticación ni login.
-- Se mantienen los módulos y la navegación originales.
+1. Publica esta carpeta en Vercel o en tu alojamiento estático.
+2. En Supabase, habilita **Authentication → Providers → Email**.
+3. En Authentication → URL Configuration, configura la URL de tu web como Site URL y añade sus variantes de vista previa a Redirect URLs si las utilizas.
+4. Abre `config.js` y sustituye `SUPABASE_URL` y `SUPABASE_ANON_KEY` por la URL del proyecto y su clave pública (anon/publishable). Nunca pongas aquí `service_role` o una clave secreta.
+5. En Supabase → SQL Editor, ejecuta primero `supabase/shared_storage.sql` si la tabla compartida aún no existe.
+6. Ejecuta después `supabase/auth.sql`. Este segundo script retira las políticas anónimas y limita los datos a usuarios autenticados y aprobados.
 
-## Mejoras incluidas en esta entrega
+## 2. Crear el primer administrador
 
-- Notas y observaciones en proyectos, tareas e incidencias.
-- Informe general imprimible con proyectos, tareas, incidencias, notas y actividad registrada.
-- Informe individual por proyecto, tarea o incidencia, disponible desde cada fila y desde el módulo Informes.
-- Marca de agua del emblema oficial en los informes.
-- Los botones de Archivo documental y Personal informan claramente que esas funciones todavía no están implementadas; no se han retirado ni se simula que funcionen.
+1. Abre la web y pulsa **Solicitar acceso** con el correo que será administrador y una contraseña de al menos 8 caracteres.
+2. Si Supabase tiene confirmación de correo activada, confirma el mensaje recibido.
+3. En Supabase → SQL Editor, ejecuta esta instrucción sustituyendo el correo:
 
-## Estado y limitaciones importantes
+```sql
+update public.goae_profiles
+set role='admin', status='approved',
+    permissions=array['dashboard','projects','tasks','incidents','calendar','reports','archive','team','activity','settings']
+where email='TU_CORREO_ADMIN';
+```
 
-**Esta entrega no tiene sincronización multiusuario en tiempo real.** El proyecto original almacena los registros en `localStorage`, es decir, en el navegador y dispositivo donde se introducen. No sería correcto afirmar que otro usuario verá los cambios en su equipo.
+4. Inicia sesión en la web. Aparecerá **Administración de accesos** en el menú lateral.
 
-No se ha añadido sincronización pública anónima a Supabase: permitir lectura y escritura sin iniciar sesión puede exponer y permitir modificar información institucional a cualquier persona que obtenga la URL y la clave pública de la aplicación. Para activar sincronización entre dispositivos hace falta acordar un mecanismo seguro de acceso compartido. Como se ha indicado expresamente que no se desea ningún login, no se ha activado una política pública que exponga los datos.
+## 3. Alta y permisos de integrantes
 
-El archivo `supabase/schema.sql` se conserva como referencia heredada, pero **no está conectado al frontend** y no debe ejecutarse esperando que active la sincronización.
+- Cada integrante pulsa **Solicitar acceso**, introduce correo y contraseña y, si corresponde, confirma su correo.
+- La cuenta queda en estado **pending** y no puede consultar datos mientras no sea aprobada.
+- Administración abre **Administración de accesos** y puede aprobar o rechazar solicitudes.
+- Para usuarios aprobados puede marcar o desmarcar los módulos autorizados y guardar los permisos.
+- También puede revocar el acceso. El usuario revocado deja de poder leer o modificar los datos compartidos.
+- Los cambios de permisos se aplican al volver a iniciar sesión o al refrescar la sesión.
 
-## Cómo abrir
+## 4. Seguridad y funcionamiento
 
-1. Extrae el ZIP.
-2. Abre `index.html` con un navegador moderno.
-3. Los datos se guardan en el almacenamiento local de ese navegador.
-4. Para los informes, permite ventanas emergentes y selecciona «Imprimir / Guardar como PDF».
+- La aplicación no usa pantalla de acceso local simulada: el inicio de sesión lo gestiona Supabase Auth.
+- Las políticas RLS de `auth.sql` bloquean el acceso anónimo a la tabla compartida.
+- No compartas la clave `service_role`. Solo utiliza la clave pública de cliente en `config.js`.
+- La aprobación controla el acceso a la base de datos. Los permisos de módulos controlan además la navegación de la interfaz.
+- Para una instalación institucional con datos sensibles, activa confirmación de correo y políticas de contraseña robustas. Considera MFA y copias de seguridad.
 
-## Comprobaciones realizadas
+## Archivos
 
-- Sintaxis JavaScript comprobada con `node --check`.
-- Verificación de que `styles.css`, `local.css` y `emblema-goae.png` coinciden byte por byte con el ZIP verde original recibido como base.
-- No se ha realizado una prueba de integración en un despliegue web ni una prueba multiusuario.
+- `index.html`, `styles.css`, `local.css`: interfaz original.
+- `emblema-goae.png`: emblema original.
+- `app.js`: módulos y operaciones.
+- `auth.js`: login, registro de solicitudes, aprobación y permisos.
+- `config.js`: URL y clave pública de Supabase.
+- `supabase/shared_storage.sql`: tabla de estado compartido y Realtime.
+- `supabase/auth.sql`: perfiles, aprobación, roles y políticas RLS.
