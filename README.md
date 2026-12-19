@@ -10,6 +10,7 @@ Aplicación web institucional con interfaz verde original, almacenamiento compar
 4. Abre `config.js` y sustituye `SUPABASE_URL` y `SUPABASE_ANON_KEY` por la URL del proyecto y su clave pública (anon/publishable). Nunca pongas aquí `service_role` o una clave secreta.
 5. En Supabase → SQL Editor, ejecuta primero `supabase/shared_storage.sql` si la tabla compartida aún no existe.
 6. Ejecuta después `supabase/auth.sql`. Este segundo script retira las políticas anónimas y limita los datos a usuarios autenticados y aprobados.
+7. Ejecuta `supabase/media_storage.sql` para crear el bucket privado `goae-media` y sus permisos. Este paso es necesario para subir y consultar imágenes y documentos.
 
 ## 2. Crear el primer administrador
 
@@ -52,3 +53,15 @@ where email='TU_CORREO_ADMIN';
 - `config.js`: URL y clave pública de Supabase.
 - `supabase/shared_storage.sql`: tabla de estado compartido y Realtime.
 - `supabase/auth.sql`: perfiles, aprobación, roles y políticas RLS.
+- `supabase/media_storage.sql`: bucket privado de imágenes/documentos, límite de 25 MB y permisos de lectura para integrantes aprobados y gestión de archivos solo para administradores.
+
+## 5. Archivo documental multimedia
+
+- Administración puede subir imágenes JPG, PNG y WEBP, además de PDF y documentos Office/texto admitidos, hasta 25 MB por archivo.
+- Los archivos se guardan en el bucket privado `goae-media`; no se convierten a Base64 ni se guardan dentro del registro JSON compartido.
+- Los registros compartidos conservan el nombre, categoría, descripción, proyecto asociado y ruta del objeto.
+- Los integrantes aprobados pueden consultar/descargar mediante enlaces temporales firmados. Administración puede añadir, sustituir y eliminar archivos.
+- Los documentos antiguos basados en enlaces externos se mantienen compatibles.
+- Los informes generales incorporan las fotografías registradas y los informes de proyecto incorporan las fotografías asociadas a ese proyecto. Los PDF se obtienen mediante Imprimir → Guardar como PDF.
+
+**Importante:** después de desplegar esta versión, ejecuta `supabase/media_storage.sql` en el mismo proyecto Supabase. Si no ejecutas este script, la interfaz seguirá cargando, pero la subida privada no estará disponible. No se requiere borrar ni recrear los datos existentes.
