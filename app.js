@@ -69,6 +69,11 @@ function openForm(kind,id=null){
  log(`${editing?"Se modificó":"Se creó"} ${kindLabel(kind)}`,record.name||record.title);closeModal();save();toast("Registro guardado correctamente.");};
  backdrop.classList.add("open");
 }
+// Conectar los botones visibles de alta con el formulario dinámico.
+$("newProject")?.addEventListener("click",()=>openForm("project"));
+$("newProject2")?.addEventListener("click",()=>openForm("project"));
+$("newTask")?.addEventListener("click",()=>openForm("task"));
+$("newIncident")?.addEventListener("click",()=>openForm("incident"));
 function find(kind,id){return state[kind==="project"?"projects":kind==="task"?"tasks":"incidents"].find(x=>x.id===id)||{};}
 function kindLabel(k){return k==="project"?"el proyecto":k==="task"?"la tarea":"la incidencia";}
 function pill(status){const map={"En desarrollo":"pill-blue","En revisión":"pill-amber","Operativo":"pill-green","Finalizado":"pill-green","En pausa":"pill-gray","Pendiente":"pill-gray","En curso":"pill-blue","Bloqueada":"pill-red","Completada":"pill-green","Abierta":"pill-red","En seguimiento":"pill-amber","Resuelta":"pill-green","Baja":"pill-gray","Media":"pill-amber","Alta":"pill-red","Crítica":"pill-red"};return `<span class="pill ${map[status]||"pill-gray"}">${esc(status||"Sin estado")}</span>`;}
