@@ -11,3 +11,26 @@
 .modal{max-height:88vh;overflow:auto}.modal label output{float:right;color:#c9b47a}
 .modal input[type=range]{padding:0;accent-color:#a18b50}.modal input,.modal textarea,.modal select{width:100%;box-sizing:border-box}
 @media(max-width:720px){.row-actions{gap:7px}.table-wrap{overflow-x:auto}.module-panel{padding:10px}}
+
+/* Calendario operativo */
+.calendar-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:16px}
+.calendar-toolbar h2{margin:0 auto 0 8px;text-transform:capitalize}
+.calendar-weekdays,.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.calendar-weekdays>div{text-align:center;color:#9da895;font-size:9px;font-weight:700;letter-spacing:.7px;padding:8px 2px}
+.calendar-day{min-height:112px;background:#172119;border:1px solid #2d3b2e;border-radius:4px;padding:6px;min-width:0}
+.calendar-day.outside{background:#141b16;border-color:#222d23;opacity:.45}
+.calendar-day.today{border-color:#b89a5b}
+.calendar-day.selected{box-shadow:inset 0 0 0 1px #8eaa76;background:#202c21}
+.calendar-day-number{border:0;background:transparent;color:#d9dfd4;font:600 11px Inter;padding:3px 5px;border-radius:3px;cursor:pointer}
+.calendar-day.today .calendar-day-number{background:#8c7748;color:#fff4d6}
+.calendar-day-items{display:flex;flex-direction:column;gap:4px;margin-top:5px}
+.calendar-event{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-left:2px solid #a18b50;border-radius:2px;background:#393526;color:#e0cf9f;padding:4px 5px;font:9px Inter;cursor:pointer}
+.calendar-event.task{border-left-color:#7e9e87;background:#26372b;color:#b9d1b7}
+.calendar-day-items small{font-size:8px;color:#aab3a4;padding-left:4px}
+.calendar-agenda{border-top:1px solid #344034;margin-top:20px;padding-top:15px}
+.calendar-agenda h3{font:600 17px 'Barlow Condensed';margin:0 0 10px;color:#d9dfd4}
+.calendar-agenda-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 2px;border-top:1px solid #29342a}
+.calendar-agenda-row strong{display:block;font-size:10px}
+.calendar-agenda-row small{display:block;color:#929c91;font-size:9px;margin-top:4px}
+.calendar-actions{display:flex;gap:10px;align-items:center;white-space:nowrap}
+@media(max-width:720px){.calendar-weekdays,.calendar-grid{gap:2px}.calendar-day{min-height:78px;padding:3px}.calendar-day-number{font-size:9px;padding:3px}.calendar-event{font-size:8px;padding:3px 2px}.calendar-toolbar h2{font-size:16px}.calendar-agenda-row{align-items:flex-start}.calendar-actions{gap:6px}}
