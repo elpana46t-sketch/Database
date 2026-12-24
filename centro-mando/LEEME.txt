@@ -1,0 +1,38 @@
+GOAE - CENTRO DE MANDO COMPARTIDO
+
+CONTENIDO
+- index.html: aplicación original con acceso por usuario/contraseña y sincronización de mapas.
+- supabase/schema.sql: tablas, trigger, permisos RLS y activación de Realtime.
+
+CONFIGURACIÓN INICIAL
+1. Crea un proyecto en Supabase (región Europa recomendada).
+2. En Authentication > Providers > Email, activa Email y desactiva Confirm email.
+   La aplicación convierte internamente cada usuario en una dirección técnica
+   usuario@users.goae.invalid. Los oficiales solo verán y escribirán usuario y contraseña;
+   no necesitan disponer de correo electrónico. No se envían correos.
+3. En Supabase > SQL Editor, ejecuta el contenido completo de supabase/schema.sql.
+4. En Supabase > Project Settings > API, copia Project URL y la clave pública
+   anon/publishable. Nunca uses service_role ni una clave secreta en el navegador.
+5. Abre index.html y sustituye los valores SUPABASE_URL y SUPABASE_ANON_KEY.
+6. Publica index.html en GitHub/Vercel.
+7. Entra en la web y pulsa Solicitar cuenta para crear la cuenta que será administradora.
+   Como aún no hay administrador, esa cuenta aparecerá pendiente.
+8. En Supabase > SQL Editor ejecuta la instrucción de promoción que está al final
+   de schema.sql, sustituyendo TU_USUARIO_ADMIN por el usuario que acabas de registrar.
+9. Vuelve a la web e inicia sesión. Ya podrás aprobar o rechazar las solicitudes siguientes.
+
+FUNCIONAMIENTO
+- Las cuentas nuevas quedan pendientes y no pueden consultar mapas.
+- El administrador aprueba o rechaza desde el botón Solicitudes.
+- Los mapas se guardan en la tabla goae_maps y se sincronizan mediante Supabase Realtime.
+- Se mantiene una copia local de apoyo y las funciones de exportar/importar JSON.
+- Las plantillas reutilizables siguen guardándose localmente en cada navegador.
+
+LIMITACIONES DE ESTA PRIMERA INTEGRACIÓN
+- La sincronización comparte el estado completo de cada mapa. Los cambios se reflejan
+  en otros navegadores, pero dos personas editando exactamente el mismo mapa al mismo
+  tiempo pueden sobrescribir cambios recientes. Antes de usarlo en reuniones críticas,
+  conviene añadir control de concurrencia por operación/capa y pruebas multiusuario.
+- La confirmación de correo debe permanecer desactivada porque el acceso usa nombres
+  de usuario sin correo real.
+- Protege la URL y clave pública con RLS (incluido en el SQL). Nunca publiques claves secretas.

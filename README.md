@@ -1,67 +1,52 @@
-# GOAE · Centro de Datos
+# GOAE · Plataforma integrada — Centro de Datos + Centro de Mando
 
-Aplicación web institucional con interfaz verde original, almacenamiento compartido Supabase, acceso mediante cuentas y aprobación administrativa.
+Esta versión continúa las estructuras originales del Centro de Datos y del Centro de Mando. El Centro de Datos sigue siendo la aplicación principal; Centro de Mando se integra como módulo cartográfico dentro de su navegación.
 
-## 1. Configuración inicial
+## Qué conserva
 
-1. Publica esta carpeta en Vercel o en tu alojamiento estático.
-2. En Supabase, habilita **Authentication → Providers → Email**.
-3. En Authentication → URL Configuration, configura la URL de tu web como Site URL y añade sus variantes de vista previa a Redirect URLs si las utilizas.
-4. Abre `config.js` y sustituye `SUPABASE_URL` y `SUPABASE_ANON_KEY` por la URL del proyecto y su clave pública (anon/publishable). Nunca pongas aquí `service_role` o una clave secreta.
-5. En Supabase → SQL Editor, ejecuta primero `supabase/shared_storage.sql` si la tabla compartida aún no existe.
-6. Ejecuta después `supabase/auth.sql`. Este segundo script retira las políticas anónimas y limita los datos a usuarios autenticados y aprobados.
-7. Ejecuta `supabase/media_storage.sql` para crear el bucket privado `goae-media` y sus permisos. Este paso es necesario para subir y consultar imágenes y documentos.
+- El diseño institucional, emblema y módulos del Centro de Datos.
+- El acceso institucional existente mediante Supabase Auth y `goae_profiles`, incluido el procedimiento actual de aprobación y revocación.
+- Los perfiles, cuentas y permisos existentes; el proyecto no crea usuarios ni cambia estados automáticamente.
+- Los datos ya guardados en `goae_shared_state`.
+- Las funciones cartográficas del Centro de Mando: mapas, terreno, capas/fondo, unidades, rutas, zonas, marcadores, órdenes, acontecimientos, personal, versiones, auditoría, exportación e importación y plantillas.
+- Los mapas compartidos en `goae_maps` si ya existían; la migración añade la columna `revision` sin borrar filas.
 
-## 2. Crear el primer administrador
+## Instalación prevista (una única migración SQL como máximo)
 
-1. Abre la web y pulsa **Solicitar acceso** con el correo que será administrador y una contraseña de al menos 8 caracteres.
-2. Si Supabase tiene confirmación de correo activada, confirma el mensaje recibido.
-3. En Supabase → SQL Editor, ejecuta esta instrucción sustituyendo el correo:
+**Antes de publicar:** descarga una copia de seguridad desde Supabase (Database backups) y conserva el ZIP anterior. No ejecutes `schema.sql`, `auth.sql` ni `shared_storage.sql` sobre la base existente: tu base ya tiene esas tablas, funciones y políticas.
 
-```sql
-update public.goae_profiles
-set role='admin', status='approved',
-    permissions=array['dashboard','projects','tasks','incidents','calendar','reports','archive','team','activity','settings']
-where email='TU_CORREO_ADMIN';
-```
+1. Abre `config.js` y coloca la Project URL y la clave pública `anon`/`publishable` del mismo proyecto Supabase que utiliza actualmente GOAE. No uses `service_role`.
+2. En Supabase SQL Editor, ejecuta una sola vez `supabase/integracion_goae.sql`. Es una migración aditiva: crea las tablas auxiliares/cartográficas que falten, habilita RLS y Realtime y añade `revision` a `goae_maps`. No elimina ni reinicia las tablas existentes ni modifica los cuatro perfiles conocidos.
+3. Publica el contenido de esta carpeta en el repositorio GitHub que ya despliega el Centro de Datos. Mantén la configuración de Vercel actual.
+4. Abre la web y entra con tu cuenta habitual del Centro de Datos. Centro de Mando toma la misma sesión; no requiere una segunda cuenta ni contraseña.
 
-4. Inicia sesión en la web. Aparecerá **Administración de accesos** en el menú lateral.
+Si `goae_maps` ya contiene mapas de una versión anterior, se conservan. Si `goae_shared_state` ya contiene proyectos y demás datos, la aplicación los lee desde esa fila y no realiza una carga inicial encima de ella.
 
-## 3. Alta y permisos de integrantes
+## Configuración
 
-- Cada integrante pulsa **Solicitar acceso**, introduce correo y contraseña y, si corresponde, confirma su correo.
-- La cuenta queda en estado **pending** y no puede consultar datos mientras no sea aprobada.
-- Administración abre **Administración de accesos** y puede aprobar o rechazar solicitudes.
-- Para usuarios aprobados puede marcar o desmarcar los módulos autorizados y guardar los permisos.
-- También puede revocar el acceso. El usuario revocado deja de poder leer o modificar los datos compartidos.
-- Los cambios de permisos se aplican al volver a iniciar sesión o al refrescar la sesión.
-
-## 4. Seguridad y funcionamiento
-
-- La aplicación no usa pantalla de acceso local simulada: el inicio de sesión lo gestiona Supabase Auth.
-- Las políticas RLS de `auth.sql` bloquean el acceso anónimo a la tabla compartida.
-- No compartas la clave `service_role`. Solo utiliza la clave pública de cliente en `config.js`.
-- La aprobación controla el acceso a la base de datos. Los permisos de módulos controlan además la navegación de la interfaz.
-- Para una instalación institucional con datos sensibles, activa confirmación de correo y políticas de contraseña robustas. Considera MFA y copias de seguridad.
-
-## Archivos
-
-- `index.html`, `styles.css`, `local.css`: interfaz original.
-- `emblema-goae.png`: emblema original.
-- `app.js`: módulos y operaciones.
-- `auth.js`: login, registro de solicitudes, aprobación y permisos.
 - `config.js`: URL y clave pública de Supabase.
-- `supabase/shared_storage.sql`: tabla de estado compartido y Realtime.
-- `supabase/auth.sql`: perfiles, aprobación, roles y políticas RLS.
-- `supabase/media_storage.sql`: bucket privado de imágenes/documentos, límite de 25 MB y permisos de lectura para integrantes aprobados y gestión de archivos solo para administradores.
+- `index.html`: aplicación principal.
+- `auth.js`: puerta de acceso institucional existente.
+- `app.js`: módulos del Centro de Datos y almacenamiento compartido.
+- `centro-mando/index.html`: módulo cartográfico con sesión heredada del Centro de Datos.
+- `supabase/integracion_goae.sql`: única migración nueva para la integración.
 
-## 5. Archivo documental multimedia
+## Seguridad y permisos
 
-- Administración puede subir imágenes JPG, PNG y WEBP, además de PDF y documentos Office/texto admitidos, hasta 25 MB por archivo.
-- Los archivos se guardan en el bucket privado `goae-media`; no se convierten a Base64 ni se guardan dentro del registro JSON compartido.
-- Los registros compartidos conservan el nombre, categoría, descripción, proyecto asociado y ruta del objeto.
-- Los integrantes aprobados pueden consultar/descargar mediante enlaces temporales firmados. Administración puede añadir, sustituir y eliminar archivos.
-- Los documentos antiguos basados en enlaces externos se mantienen compatibles.
-- Los informes generales incorporan las fotografías registradas y los informes de proyecto incorporan las fotografías asociadas a ese proyecto. Los PDF se obtienen mediante Imprimir → Guardar como PDF.
+El módulo cartográfico valida el perfil en `goae_profiles` y exige `status = 'approved'` (o administrador), utilizando la misma identidad autenticada del Centro de Datos. Las políticas de las tablas nuevas usan `goae_is_approved()` y `goae_is_admin()` existentes. No se debe cambiar ni sustituir ese sistema por `profiles` sin una migración de identidades explícita.
 
-**Importante:** después de desplegar esta versión, ejecuta `supabase/media_storage.sql` en el mismo proyecto Supabase. Si no ejecutas este script, la interfaz seguirá cargando, pero la subida privada no estará disponible. No se requiere borrar ni recrear los datos existentes.
+Los perfiles `approved`, `revoked` y sus permisos se mantienen como están. No se promueven automáticamente usuarios ni se crean perfiles faltantes.
+
+## Integridad y concurrencia
+
+- El estado general del Centro de Datos usa comparación del `updated_at` anterior antes de guardar. Si otro usuario modifica el estado simultáneamente, la aplicación detecta el conflicto y conserva la copia local en lugar de sobrescribir silenciosamente la versión remota.
+- Los mapas usan la columna `revision` y actualizaciones condicionales por revisión. Si detectan una edición simultánea, no envían el cambio en conflicto y avisan al usuario.
+- `localStorage` es una copia de trabajo/respaldo del navegador, no la fuente compartida cuando Supabase está conectado.
+
+## Copias de seguridad
+
+La función SQL `goae_create_snapshot` crea una instantánea lógica manual del estado compartido y de los mapas. No reemplaza las copias de seguridad físicas de Supabase ni PITR. Activa los backups automáticos/PITR en el panel de Supabase según la retención que necesites.
+
+## Validación realizada y límites
+
+Se verificó la integridad de los ZIP de entrada, la estructura del proyecto, la sintaxis JavaScript con Node y la integridad del ZIP de salida. No se dispone de acceso a tu proyecto Supabase ni a tu despliegue GitHub/Vercel, por lo que no se ha podido probar un inicio de sesión real, las políticas RLS en producción, Realtime entre dos cuentas ni la generación efectiva de PDFs en tu entorno. No publiques sobre producción sin una copia de seguridad y una comprobación final con dos cuentas autorizadas.

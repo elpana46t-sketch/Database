@@ -1,0 +1,1 @@
+Este módulo está integrado con GOAE Centro de Datos. NO ejecutes el antiguo schema.sql: utiliza supabase/integracion_goae.sql desde la raíz y la autenticación del Centro de Datos.
