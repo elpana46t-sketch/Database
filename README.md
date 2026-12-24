@@ -18,7 +18,7 @@ Esta versión continúa las estructuras originales del Centro de Datos y del Cen
 1. Abre `config.js` y coloca la Project URL y la clave pública `anon`/`publishable` del mismo proyecto Supabase que utiliza actualmente GOAE. No uses `service_role`.
 2. En Supabase SQL Editor, ejecuta una sola vez `supabase/integracion_goae.sql`. Es una migración aditiva: crea las tablas auxiliares/cartográficas que falten, habilita RLS y Realtime y añade `revision` a `goae_maps`. No elimina ni reinicia las tablas existentes ni modifica los cuatro perfiles conocidos.
 3. Publica el contenido de esta carpeta en el repositorio GitHub que ya despliega el Centro de Datos. Mantén la configuración de Vercel actual.
-4. Abre la web y entra con tu cuenta habitual del Centro de Datos. Centro de Mando toma la misma sesión; no requiere una segunda cuenta ni contraseña.
+4. Abre la web y entra con tu cuenta habitual del Centro de Datos. Centro de Mando hereda esa misma sesión dentro del módulo integrado: no tiene formulario de inicio de sesión, registro ni creación de cuentas. La cartografía no debe abrirse como aplicación independiente en otra pestaña; si se visita su URL directamente, mostrará un enlace al acceso principal.
 
 Si `goae_maps` ya contiene mapas de una versión anterior, se conservan. Si `goae_shared_state` ya contiene proyectos y demás datos, la aplicación los lee desde esa fila y no realiza una carga inicial encima de ella.
 

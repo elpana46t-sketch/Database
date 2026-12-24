@@ -268,19 +268,10 @@ body.meeting{overflow:hidden}
 <div id="authScreen" class="auth-screen">
  <div class="auth-card">
   <div class="brand-mark" style="margin-bottom:12px">GOAE</div>
-  <h2>Centro de Mando GOAE</h2><p class="muted">Acceso privado para oficiales autorizados</p>
-  <div id="loginFields">
-   <div class="field"><label for="authUsername">Usuario</label><input id="authUsername" autocomplete="username" maxlength="32" placeholder="Tu nombre de usuario"></div>
-   <div class="field"><label for="authPassword">Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Contraseña"></div>
-   <div class="auth-actions"><button id="loginBtn" class="primary">Iniciar sesión</button><button id="showSignupBtn">Solicitar cuenta</button></div>
-  </div>
-  <div id="signupFields" class="hidden">
-   <div class="field"><label for="signupUsername">Usuario</label><input id="signupUsername" autocomplete="username" maxlength="32" placeholder="Elige un usuario"></div>
-   <div class="field"><label for="signupPassword">Contraseña</label><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres"></div>
-   <div class="field"><label for="signupPassword2">Repite la contraseña</label><input id="signupPassword2" type="password" autocomplete="new-password" minlength="8"></div>
-   <div class="auth-actions"><button id="signupBtn" class="primary">Enviar solicitud</button><button id="backLoginBtn">Volver</button></div>
-  </div>
-  <div id="authMessage" class="auth-message hidden" role="status"></div>
+  <h2>Centro de Mando GOAE</h2>
+  <p class="muted">Este módulo utiliza la misma sesión de GOAE Centro de Datos. No necesitas otra cuenta ni iniciar sesión de nuevo.</p>
+  <div id="authMessage" class="auth-message" role="status">Conectando con la sesión institucional…</div>
+  <p id="mainLoginLink" class="muted hidden"><a href="../index.html">Ir al inicio de sesión principal de GOAE Centro de Datos</a></p>
  </div>
 </div>
 <div id="adminPanel" class="hidden">
@@ -594,9 +585,7 @@ body.meeting{overflow:hidden}
 
 const KEY="GOAE_CENTRO_LOGISTICA_V2";
 // Introduce aquí la URL y la clave pública (anon/publishable) de tu proyecto Supabase.
-const SUPABASE_URL=""; // La sesión y el cliente proceden del Centro de Datos.
-const SUPABASE_ANON_KEY="";
-let db=null,sessionUser=null,sessionProfile=null,cloudChannel=null,cloudSaveTimer=null,cloudRefreshTimer=null,cloudBusy=false,lastCloudWrite=0,cloudConflict=false;
+let db=null,sessionUser=null,sessionProfile=null,cloudChannel=null,cloudSaveTimer=null,cloudRefreshTimer=null,cloudBusy=false,lastCloudWrite=0,cloudConflict=false,institutionalAuthListenerAttached=false;
 const TYPES={
  infantry:{label:"Infantería",symbol:"I"},
  tank:{label:"Blindados",symbol:"T"},
@@ -1571,11 +1560,8 @@ $("meetingStart2").onclick=startMeeting;$("meetingQuickSave").onclick=()=>{save(
 $("meetingOrders").onclick=()=>{endMeeting();setTab("orders")};$("meetingEvents").onclick=()=>{endMeeting();setTab("events")};
 
 // Guardado automático: beforeunload no garantiza una petición de red, por eso cada cambio se sincroniza con retardo.
-async function showAuth(message=""){$("authScreen").classList.remove("hidden");$("authMessage").textContent=message;$("authMessage").classList.toggle("hidden",!message);$("accountBar").classList.add("hidden");document.querySelector("main").classList.add("hidden");document.querySelector("header").classList.add("hidden")}
+async function showAuth(message=""){$("authScreen").classList.remove("hidden");$("authMessage").textContent=message||"Esperando la sesión institucional de GOAE Centro de Datos…";$("accountBar").classList.add("hidden");document.querySelector("main").classList.add("hidden");document.querySelector("header").classList.add("hidden");}
 function showApp(){ $("authScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");document.querySelector("header").classList.remove("hidden");$("accountBar").classList.remove("hidden");$("accountName").textContent=sessionProfile?.username||"Oficial";$("adminBtn").classList.toggle("hidden",sessionProfile?.role!=="admin"); }
-function cleanUsername(v){return v.trim().toLowerCase()}
-function usernameEmail(v){return cleanUsername(v)+"@users.goae.invalid"}
-function authMessage(message){$("authMessage").textContent=message;$("authMessage").classList.remove("hidden")}
 async function fetchProfile(user){const {data,error}=await db.from("goae_profiles").select("id,email,display_name,status,role,permissions").eq("id",user.id).single();if(error)throw error;return {...data,username:data.display_name||data.email||"Integrante"};}
 async function enterWithSession(session){sessionUser=session.user;sessionProfile=await fetchProfile(session.user);
  if(sessionProfile.status!=="approved"&&sessionProfile.role!=="admin"){
@@ -1586,17 +1572,37 @@ async function enterWithSession(session){sessionUser=session.user;sessionProfile
  }
  showApp();await load();await loadCloudMaps();subscribeCloud();
 }
-async function attachInstitutionalSession(){const host=window.parent&&window.parent!==window?window.parent:null;if(!host)return;
- const activate=async()=>{if(!host.GOAE_AUTH||!host.GOAE_AUTH.client)return;db=host.GOAE_AUTH.client;try{await enterWithSession({user:host.GOAE_AUTH.user});}catch(e){console.error(e);showAuth("No se pudo validar la sesión compartida. Vuelve a iniciar sesión en el Centro de Datos.");}};
- if(host.GOAE_AUTH?.client){await activate();}else{await load();showAuth("Inicia sesión en el Centro de Datos para acceder a este módulo.");host.addEventListener("goae-auth-ready",activate);}
- if(host.GOAE_AUTH?.client){db=host.GOAE_AUTH.client;db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){sessionUser=null;sessionProfile=null;if(cloudChannel)db.removeChannel(cloudChannel);showAuth("La sesión institucional se ha cerrado.");}});}
+async function attachInstitutionalSession(){
+ const host=window.parent&&window.parent!==window?window.parent:null;
+ if(!host){showAuth("Para acceder a la cartografía, inicia sesión en la página principal de GOAE Centro de Datos. Este módulo no admite cuentas independientes.");$("mainLoginLink").classList.remove("hidden");return;}
+ let activating=false;
+ const activate=async()=>{
+  if(activating)return;
+  const shared=host.GOAE_AUTH;
+  if(!shared?.client)return;
+  activating=true;db=shared.client;
+  if(!institutionalAuthListenerAttached){
+   institutionalAuthListenerAttached=true;
+   db.auth.onAuthStateChange((event)=>{
+    if(event==="SIGNED_OUT"){
+     sessionUser=null;sessionProfile=null;if(cloudChannel)db.removeChannel(cloudChannel);
+     showAuth("La sesión principal de GOAE se ha cerrado. Vuelve a iniciar sesión en Centro de Datos.");
+    }
+   });
+  }
+  try{
+   const {data:{session},error}=await db.auth.getSession();
+   if(error)throw error;
+   if(!session?.user){showAuth("Inicia sesión en GOAE Centro de Datos para acceder a la cartografía.");activating=false;return;}
+   await enterWithSession(session);
+  }catch(e){console.error("No se pudo reutilizar la sesión institucional:",e);showAuth("No se pudo validar la sesión principal. Vuelve a GOAE Centro de Datos e inicia sesión.");activating=false;}
+ };
+ if(host.GOAE_AUTH?.client)await activate();
+ else {showAuth("Esperando a que inicies sesión en GOAE Centro de Datos…");host.addEventListener("goae-auth-ready",activate,{once:true});}
 }
+
 async function initAuth(){await attachInstitutionalSession();}
-$("showSignupBtn").onclick=()=>{$("loginFields").classList.add("hidden");$("signupFields").classList.remove("hidden");$("authMessage").classList.add("hidden")};
-$("backLoginBtn").onclick=()=>{$("signupFields").classList.add("hidden");$("loginFields").classList.remove("hidden");$("authMessage").classList.add("hidden")};
-$("signupBtn").onclick=async()=>{const u=cleanUsername($("signupUsername").value),p=$("signupPassword").value,p2=$("signupPassword2").value;if(!/^[a-z0-9._-]{3,32}$/.test(u)){authMessage("El usuario debe tener entre 3 y 32 caracteres: letras, números, punto, guion o guion bajo.");return}if(p.length<8){authMessage("La contraseña debe tener al menos 8 caracteres.");return}if(p!==p2){authMessage("Las contraseñas no coinciden.");return}if(!db){authMessage("Supabase todavía no está configurado.");return}$("signupBtn").disabled=true;try{const {data,error}=await db.auth.signUp({email:usernameEmail(u),password:p,options:{data:{username:u}}});if(error)throw error;if(data.session)await db.auth.signOut();authMessage("Solicitud enviada. Tu cuenta queda pendiente de aprobación. Podrás iniciar sesión cuando el administrador la autorice.");}catch(e){authMessage(e.message||"No se pudo enviar la solicitud.")}finally{$("signupBtn").disabled=false}};
-$("loginBtn").onclick=async()=>{const u=cleanUsername($("authUsername").value),p=$("authPassword").value;if(!u||!p){authMessage("Introduce usuario y contraseña.");return}try{const {data,error}=await db.auth.signInWithPassword({email:usernameEmail(u),password:p});if(error)throw error;await enterWithSession(data.session)}catch(e){authMessage(e.message||"Usuario o contraseña incorrectos.")}};
-$("logoutBtn").onclick=async()=>{if(db)await db.auth.signOut();sessionUser=null;sessionProfile=null;showAuth()};
+$("logoutBtn").onclick=async()=>{if(db)await db.auth.signOut();sessionUser=null;sessionProfile=null;showAuth("La sesión principal se ha cerrado.");}
 $("adminBtn").onclick=async()=>{await renderRequests();$("adminPanel").classList.remove("hidden")};
 $("closeAdminBtn").onclick=()=>$("adminPanel").classList.add("hidden");
 async function renderRequests(){const box=$("requestList");box.textContent="Cargando…";const {data,error}=await db.from("goae_profiles").select("id,email,display_name,created_at").eq("status","pending").order("created_at");if(error){box.textContent=error.message;return}box.innerHTML="";if(!data.length){box.textContent="No hay solicitudes pendientes.";return}data.forEach(profile=>{const row=document.createElement("div");row.className="request-row";const info=document.createElement("div");info.textContent=(profile.display_name||profile.email||"Integrante")+" · "+new Date(profile.created_at).toLocaleString("es-ES");const actions=document.createElement("div");actions.className="actions";const approve=document.createElement("button");approve.className="primary";approve.textContent="Aprobar";approve.onclick=()=>updateRequest(profile.id,"approved");const reject=document.createElement("button");reject.className="danger";reject.textContent="Rechazar";reject.onclick=()=>updateRequest(profile.id,"rejected");actions.append(approve,reject);row.append(info,actions);box.append(row)})}
